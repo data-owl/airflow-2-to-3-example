@@ -1,0 +1,11 @@
+name: orders-airflow3
+services:
+  airflow:
+    image: apache/airflow:slim-3.4.0-python3.12
+    command: standalone
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    ports:
+      - "127.0.0.1:8083:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
