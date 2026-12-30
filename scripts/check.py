@@ -1,4 +1,4 @@
-"""Run the DAG on both versions and check that the reports are identical."""
+"""Run every DAG on both versions and check that the reports are identical."""
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -8,12 +8,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Yesterday: the Airflow 2 DAG uses days_ago(2), so older dates run no task at all.
 DAY = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
+# DAG id -> prefix of the file it writes: out/<prefix>_<day>.csv
+DAGS = {"orders_daily": "report"}
 # Everything runs inside a throwaway container: no volume, no port.
 SCRIPT = (
     "set -e; mkdir -p /tmp/af; airflow db migrate >/tmp/af/db.log 2>&1 || { cat /tmp/af/db.log; exit 1; }; "
     "airflow dags list-import-errors >&2; "
-    f"airflow dags test orders_daily {DAY} >/tmp/af/run.log 2>&1 || {{ cat /tmp/af/run.log >&2; exit 1; }}; "
-    f"cat /opt/airflow/out/report_{DAY}.csv || {{ cat /tmp/af/run.log >&2; exit 1; }}"
+    + "".join(
+        f"airflow dags test {dag} {DAY} >/tmp/af/run.log 2>&1 || {{ cat /tmp/af/run.log >&2; exit 1; }}; "
+        f"cat /opt/airflow/out/{prefix}_{DAY}.csv || {{ cat /tmp/af/run.log >&2; exit 1; }}; "
+        for dag, prefix in DAGS.items()
+    )
 )
 
 
@@ -43,4 +48,4 @@ if __name__ == "__main__":
     print(old)
     if old != new or DAY not in old:
         sys.exit(f"Reports differ. Airflow 3 returned:\n{new}")
-    print("OK: both versions produced the same report")
+    print("OK: both versions produced the same reports")
